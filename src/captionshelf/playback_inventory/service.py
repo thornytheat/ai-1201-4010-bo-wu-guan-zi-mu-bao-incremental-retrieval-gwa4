@@ -1,12 +1,39 @@
 from collections import defaultdict
 from ..domain import InputError, fingerprint
+from ..screening_handoff import service as screening
 from .contracts import Instruction
 from .outcome import checks_for, issue, ops_check
+
+
+def _decision_as_dict(decision):
+    return {'need': {'language': decision.need.language,
+                     'accessibility': list(decision.need.accessibility),
+                     'cut': decision.need.cut},
+            'record_key': decision.record_key, 'package_cut': decision.package_cut,
+            'strategy': decision.strategy, 'drift_ms': decision.drift_ms,
+            'within_tolerance': decision.within_tolerance, 'reason': decision.reason}
+
+
+def _screening_payload(query, ordering, source, frame, explanations, denials):
+    plan = screening.build(query, ordering, frame)
+    point = frame.subtitle_release
+    operational = {'status': plan.status, 'items': plan.items, 'checks': plan.checks,
+                   'details': plan.details,
+                   'track_decisions': [_decision_as_dict(decision) for decision in plan.decisions],
+                   'uncovered': list(plan.uncovered),
+                   'cursor': point.cursor, 'generation': point.generation, 'edition_digest': point.digest,
+                   'notes': query.projection_notes, 'exclusions': denials,
+                   'retrieval': explanations, 'ordering': ordering.package_summary,
+                   'reason': plan.checks[0] if plan.checks else ordering.cause,
+                   'source_quarantine_count': len(source.archive_rejections)}
+    return operational, '', plan
 
 
 def finalize(query, ordering, source, frame, explanations, denials):
     if source.subtitle_release != frame.subtitle_release:
         raise InputError('handoff state selected a different release')
+    if screening.is_screening_brief(query.playback_settings):
+        return _screening_payload(query, ordering, source, frame, explanations, denials)
     decision = issue(query,ordering)
     if type(decision) is not Instruction:
         raise InputError('issue a structured handoff')
@@ -16,7 +43,7 @@ def finalize(query, ordering, source, frame, explanations, denials):
                     'notes':query.projection_notes, 'exclusions':denials,'retrieval':explanations,'ordering':ordering.package_summary}
     operational.update(audit_source,reason=ordering.cause,source_quarantine_count=len(source.archive_rejections))
     operational.update(operational_checks=checks_for(decision),shift_readiness=ops_check(query.playback_settings,decision.items))
-    return operational,decision.anchor
+    return operational, decision.anchor, None
 
 
 def receipt_identity(raw, query, subtitle_release):
@@ -32,8 +59,9 @@ def audit_receipt(payload):
         raise InputError('handoff validity mismatch')
     rejected = dict(payload['exclusions'])
     rejected.pop('invalid-restriction',None)
+    operational_metrics = len(payload.get('operational_checks') or payload.get('details') or {})
     return {'manual':manual,'unique_references':len(reference),'record_reasons':sum(rejected.values()),
-            'generation_proven':bool(payload['edition_digest']),'operation_metrics':len(payload['operational_checks'])}
+            'generation_proven':bool(payload['edition_digest']),'operation_metrics':operational_metrics}
 
 
 def replay_summary(replies):

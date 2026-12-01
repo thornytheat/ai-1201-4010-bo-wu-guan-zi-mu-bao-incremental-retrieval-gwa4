@@ -26,13 +26,25 @@ def language_factor(record, language):
     return 0
 
 
+def track_language_factor(record, wanted_languages):
+    """A multi-track handoff recalls a package if it fits any demanded language."""
+    if not wanted_languages:
+        return 1.0
+    return max((language_factor(record, wanted) for wanted in wanted_languages), default=0)
+
+
 def search(query, source, config):
     sought = Counter(shingles(query.script_terms))
     threshold = number(config.get('min_similarity', .12), 'subtitle similarity', 0, 1)
     requested = query.playback_settings['language']
+    track_languages = tuple(sorted({
+        str(need.get('language', '')).casefold()
+        for need in query.playback_settings.get('tracks', [])
+        if isinstance(need, dict) and need.get('language')}))
     identified = []
     for record in source.records:
-        support = language_factor(record, requested)
+        support = (track_language_factor(record, track_languages) if track_languages
+                   else language_factor(record, requested))
         if not support:
             continue
         identity = tuple(terms(str(record.subtitle_parameters.get('program',''))))

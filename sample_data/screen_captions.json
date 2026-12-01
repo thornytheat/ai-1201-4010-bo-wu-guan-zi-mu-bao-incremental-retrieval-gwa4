@@ -42,7 +42,11 @@
             "dcp"
           ],
           "quality": 0.89,
-          "checks": 12
+          "checks": 12,
+          "cut": "theatrical",
+          "accessibility": [
+            "sdh"
+          ]
         }
       },
       {
@@ -178,7 +182,18 @@
     "signals": [],
     "campaigns": [],
     "exposures": [],
-    "config": {}
+    "licenses": {
+      "MUS-23-C": 3,
+      "MUS-14-D": 2,
+      "MUS-14-B": 2,
+      "MUS-11-H": 1
+    },
+    "config": {
+      "screening": {
+        "rehearsal_lead_seconds": 3600,
+        "retime_lead_seconds": 1800
+      }
+    }
   },
   "incident": {
     "effective": 11000,

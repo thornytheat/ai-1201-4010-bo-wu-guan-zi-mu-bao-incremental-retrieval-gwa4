@@ -10,6 +10,17 @@
 | M4 | usage_rights | 过滤不符合执行约束的记录 | `src/captionshelf/usage_rights/restrictions.py` | `tests/test_usage_rights.py` |
 | M5 | sync_order | 择优与明确降级 | `src/captionshelf/sync_order/ordering.py` | `tests/test_sync_order.py` |
 | M6 | playback_inventory | 产出操作回执并汇总 | `src/captionshelf/playback_inventory/outcome.py` | `tests/test_playback_inventory.py` |
+| M7 | screening_handoff | 多轨交接单、跨剪辑版校时与覆盖校验 | `src/captionshelf/screening_handoff/planning.py` | `tests/test_screening_handoff.py` |
+
+## 多轨交接退化边界
+
+| 边界 | 输入 | 风险 | 处理 | 代码位置 | 测试 |
+|---|---|---|---|---|---|
+| SCREEN-1 | 多语种/无障碍轨道需求 | 单记录门限误杀、各轨无法集体覆盖 | 多轨模式放宽逐条门限，按轨选包后统一核算覆盖并列出缺口 | `screening_handoff/planning.py` | `test_multi_track_jointly_covers_languages_and_accessibility` |
+| SCREEN-2 | 离开场时间变化 | 换版/保留原版的选择错乱 | 按剩余时间比较彩排与重校时提前量，给出明确策略或转人工 | `screening_handoff/planning.py` | `test_far_from_showtime_switches_version_and_rehearse` |
+| SCREEN-3 | 跨剪辑版搭配且校时超差 | 超差字幕仍被签发 | 跨剪辑版 `drift_ms` 超 `max_drift_ms` 一律否决，不进入交接单 | `screening_handoff/planning.py` | `test_cross_cut_drift_outside_tolerance_never_issues` |
+| SCREEN-4 | 多场次并发领用同一许可证 | 签出设备超过许可名额 | SQLite 写事务串行预留，超额返回 409，同场次重发先释放旧占位 | `ledger.py::reserve_devices` | `test_quota_enforcement_is_serialised_under_race` |
+| SCREEN-5 | 多轨请求按单一顶层语种召回 | 非顶层语种的轨道无候选 | 多轨模式按任一需求语种召回，逐轨再做严格语种判定 | `script_postings/ranking_signals.py` | `test_missing_language_leaves_explicit_uncovered_need` |
 
 ## 退化边界
 

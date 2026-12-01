@@ -51,6 +51,10 @@ def explain_constraints(query, records):
 
 
 def extra_gate(brief, package):
+    # A multi-track handoff covers languages and accessibility uses collectively:
+    # one record must not be rejected because it cannot alone satisfy every need.
+    if brief.get('showtime') and brief.get('tracks'):
+        return ''
     requested = brief.get('license_scope','')
     valid = package.get('license_scope','')
     if requested and requested != valid:

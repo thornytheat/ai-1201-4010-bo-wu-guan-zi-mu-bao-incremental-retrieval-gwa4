@@ -103,4 +103,33 @@ def operating_context(submitted):
     if 'accessibility_required' in submitted:
         accessibility_required = submitted['accessibility_required']
         checked['accessibility_required'] = classified_labels(accessibility_required, 'accessibility required', 16)
+    if 'showtime' in submitted:
+        checked['showtime'] = integer(submitted['showtime'], 'showtime', 1)
+    if 'min_lead_seconds' in submitted:
+        checked['min_lead_seconds'] = integer(submitted['min_lead_seconds'], 'minimum lead seconds', 0, 100000)
+    if 'rehearsal_cut' in submitted:
+        checked['rehearsal_cut'] = wording(submitted['rehearsal_cut'], 'rehearsal cut', 80)
+    if 'screening_id' in submitted:
+        checked['screening_id'] = wording(submitted['screening_id'], 'screening id', 80)
+    if 'tracks' in submitted:
+        checked['tracks'] = parse_track_needs(submitted['tracks'])
     return checked
+
+
+def parse_track_needs(raw):
+    needs = rows(raw, 'tracks', 24)
+    parsed = []
+    seen = set()
+    for ordinal, entry in enumerate(needs, 1):
+        packet = object_value(entry, f'track {ordinal}')
+        language = wording(packet.get('language', ''), 'track language', 24).casefold()
+        if not language:
+            raise InputError(f'track {ordinal}: language required')
+        accessibility = classified_labels(packet.get('accessibility', []), f'track {ordinal} accessibility', 16)
+        target_cut = wording(packet.get('cut', ''), 'track cut', 80)
+        identity = (language, tuple(accessibility), target_cut)
+        if identity in seen:
+            raise InputError(f'track {ordinal}: duplicated track need')
+        seen.add(identity)
+        parsed.append({'language': language, 'accessibility': accessibility, 'cut': target_cut})
+    return parsed

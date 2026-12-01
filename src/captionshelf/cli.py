@@ -35,6 +35,7 @@ class Console:
         self.parser.add_argument('--db',default=os.getenv('DECISION_DB') or 'state/decisions.sqlite')
         self.parser.add_argument('--actor',default='operator')
         self.parser.add_argument('--role',action='append',default=[])
+        self.parser.add_argument('--clock',type=int,default=None,help='fix the UTC Unix clock for replay/demo')
         self.commands = self.parser.add_subparsers(required=True)
         self.commands.add_parser('demo').set_defaults(action=self.demo)
         self.commands.choices['demo'].add_argument('--sample',default=SAMPLE)
@@ -42,8 +43,10 @@ class Console:
         seed.add_argument('--sample',default=SAMPLE)
         seed.set_defaults(action=self.seed)
         self.commands.add_parser('versions').set_defaults(action=self.timeline)
+        self.commands.add_parser('checkouts').set_defaults(action=self.checkouts)
         for command,target,audience in [('playback','decide',True),('batch','batch',True),
-                                        ('inspect','diagnostics',True),('publish','publish',False),('rollback','rollback',False)]:
+                                        ('inspect','diagnostics',True),('publish','publish',False),
+                                        ('rollback','rollback',False),('release','release',False)]:
             subcommand = self.commands.add_parser(command)
             subcommand.add_argument('input',help='path to JSON or - for stdin')
             subcommand.set_defaults(action=self.execute,target=target,use_actor=audience)
@@ -61,11 +64,17 @@ class Console:
         return PlaybackDesk(argv.db).store.timeline()
 
     @staticmethod
+    def checkouts(argv):
+        desk = PlaybackDesk(argv.db, (lambda: argv.clock) if argv.clock else None)
+        return desk.store.checkout_overview(desk.clock())
+
+    @staticmethod
     def execute(argv):
         source = nullcontext(sys.stdin) if argv.input == '-' else Path(argv.input).open(encoding='utf-8')
         with source as stream:
             envelope = json.load(stream)
-        command = getattr(PlaybackDesk(argv.db),argv.target)
+        desk = PlaybackDesk(argv.db, (lambda: argv.clock) if argv.clock else None)
+        command = getattr(desk,argv.target)
         if argv.use_actor:
             active = ScreenArchivist(argv.actor,frozenset(argv.role),operator=True)
             return command(envelope,active)

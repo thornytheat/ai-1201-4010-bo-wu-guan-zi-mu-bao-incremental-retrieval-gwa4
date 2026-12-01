@@ -4,7 +4,7 @@ from .contracts import patch_options
 from .selection import choose_source, merge_state, release_readiness, verify_delta_timing
 
 
-PATCH_FIELDS = frozenset(('records','changes','config','rules','holds','signals','exposures','campaigns'))
+PATCH_FIELDS = frozenset(('records','changes','config','rules','holds','signals','exposures','campaigns','licenses'))
 
 
 def assemble(current, change, effective=None):

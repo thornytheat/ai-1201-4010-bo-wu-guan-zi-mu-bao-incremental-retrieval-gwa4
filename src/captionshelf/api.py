@@ -9,10 +9,11 @@ import sqlite3
 
 from .domain import ScreenArchivist, InputError, RevisionConflict, canonical
 from .engine import PlaybackDesk, fixture_at, sample_actor
+from .screening_handoff.contracts import QuotaExceeded
 
 
 ENDPOINT = '/playback'
-ROUTES = {'GET':['/healthz','/routes','/versions'],
+ROUTES = {'GET':['/healthz','/routes','/versions','/checkouts'],
           'POST':[ENDPOINT, ENDPOINT+'/batch', ENDPOINT+'/inspect','/publications','/rollback']}
 
 
@@ -71,6 +72,12 @@ def handler_for(engine, accounts):
                     self.reply(HTTPStatus.OK,{'versions':engine.store.timeline()})
                 else:
                     self.reply(HTTPStatus.FORBIDDEN,{'error':'operator credentials required'})
+            elif address == '/checkouts':
+                caller = self.actor()
+                if caller and caller.operator:
+                    self.reply(HTTPStatus.OK,engine.store.checkout_overview(engine.clock()))
+                else:
+                    self.reply(HTTPStatus.FORBIDDEN,{'error':'operator credentials required'})
             else:
                 self.reply(HTTPStatus.NOT_FOUND,{'error':'route not found'})
 
@@ -107,6 +114,8 @@ def handler_for(engine, accounts):
                 self.reply(code,answer)
             except RevisionConflict as exc:
                 self.reply(HTTPStatus.CONFLICT,{'error':str(exc)})
+            except QuotaExceeded as exc:
+                self.reply(HTTPStatus.CONFLICT,{'error':str(exc),'reason':'licence-quota-exceeded'})
             except (InputError, json.JSONDecodeError, UnicodeDecodeError) as exc:
                 self.reply(HTTPStatus.BAD_REQUEST,{'error':str(exc)})
             except sqlite3.OperationalError:

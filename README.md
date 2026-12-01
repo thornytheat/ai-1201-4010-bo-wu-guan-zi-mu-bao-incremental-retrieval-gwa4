@@ -30,4 +30,6 @@ Compose 使用固定时钟的演示档案，端口只绑定本机。演示请求
 
 `cli seed` 写入初始示例，`cli publish FILE` 发布增量，`cli versions` 查看切换历史。
 `cli playback FILE` 执行在线决策，`cli inspect FILE` 查看分模块证据，`cli rollback FILE` 恢复历史快照。
+多轨交接单在 `playback` 请求的 `context` 中携带 `showtime` 与 `tracks`；`cli checkouts` 查看各许可证设备占用，
+`cli release FILE`（体为 `{"release":{"screening_id":"..."}}`）释放某场次的预留。
 `FILE` 支持 `-` 作为标准输入。CLI 命令通过 `PYTHONPATH=src python3 -m captionshelf.cli` 调用。

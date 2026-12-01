@@ -42,6 +42,7 @@ def patch_options(active, edit):
     flags = {category:rows(strip(category,[]),category) for category in
              ('rules','holds','signals','exposures','campaigns')}
     flags.update(config=object_value(strip('config',{}),'config'))
+    flags['licenses'] = license_quota(strip('licenses', {}))
     return flags
 
 
@@ -86,7 +87,24 @@ def catalogue_metadata(submitted):
     if 'accessibility' in submitted:
         accessibility = submitted['accessibility']
         checked['accessibility'] = classified_labels(accessibility, 'accessibility', 20)
+    if 'cut' in submitted:
+        checked['cut'] = wording(submitted['cut'], 'editorial cut', 80)
+    if 'retime_lead_seconds' in submitted:
+        checked['retime_lead_seconds'] = integer(submitted['retime_lead_seconds'], 'retime lead seconds', 0, 100000)
     return checked
+
+
+def license_quota(raw):
+    table = object_value(raw, 'licenses')
+    parsed = {}
+    for reference, quota in table.items():
+        name = wording(reference, 'license ref', 120)
+        if not name:
+            raise InputError('license reference required')
+        parsed[name] = integer(quota, f'license quota {name}', 0, 100000)
+    if len(parsed) > 100:
+        raise InputError('too many licensed references')
+    return parsed
 
 
 def validated_record(raw):

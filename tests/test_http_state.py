@@ -67,3 +67,25 @@ class TestHttpAndPersistence(CaseData):
                 results.append('stale')
         self.assertCountEqual(results,[2,'stale'])
         self.assertEqual(len(self.desk.store.timeline()),2)
+
+    def test_checkouts_require_operator_and_report_quota(self):
+        from tests.test_screening_handoff import record, screening_request
+
+        cursor = self.desk.store.status()['cursor']
+        self.desk.publish({'expected_cursor': cursor, 'effective': 11950, 'patch': {
+            'licenses': {'MUS-23-C': 1},
+            'changes': [record('zh-one', 'zh-hans', cut='theatrical')]}})
+        brief = screening_request(
+            [{'language': 'zh-hans', 'accessibility': [], 'cut': 'theatrical'}],
+            showtime=20000, screening_id='http-a')
+        service = self.start()
+        self.assertEqual(self.request_http(service, '/checkouts', key='field-reader-local')[0], 403)
+        code, receipt = self.request_http(service, ENDPOINT, brief)
+        self.assertEqual(code, 200)
+        self.assertEqual(receipt['status'], 'release-screening-handoff')
+        second = dict(brief)
+        second['context'] = dict(brief['context'], screening_id='http-b')
+        self.assertEqual(self.request_http(service, ENDPOINT, second)[0], 409)
+        code, overview = self.request_http(service, '/checkouts')
+        self.assertEqual(code, 200)
+        self.assertEqual(overview['active_by_licence'], {'MUS-23-C': 1})

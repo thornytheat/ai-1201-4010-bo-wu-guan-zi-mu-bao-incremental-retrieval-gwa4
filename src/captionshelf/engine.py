@@ -42,6 +42,13 @@ class PlaybackDesk:
                                     request.get('generation'))
         return {'cursor':frame.subtitle_release.cursor,'digest':frame.subtitle_release.digest,'generation':frame.subtitle_release.generation}
 
+    def release(self, envelope):
+        request = object_value(envelope.get('release', envelope), 'release')
+        screening = wording(request.get('screening_id', ''), 'screening id', 80)
+        if not screening:
+            raise InputError('screening id required')
+        return self.store.release_devices(screening, self.clock())
+
     def _read(self, raw, actor):
         envelope = object_value(raw, 'request')
         now = self.clock()
@@ -66,8 +73,12 @@ class PlaybackDesk:
         choice = order.rank(query,offers,entry,frame)
         overview = recall.compare_recall(query,offers)
         overview['index_digest'] = recall.index_identity(entry,admitted)
-        payload, next_anchor = dispatch.finalize(query,choice,entry,frame,overview,denials)
+        payload, next_anchor, plan = dispatch.finalize(query,choice,entry,frame,overview,denials)
         request_id = dispatch.receipt_identity(raw,query,entry.subtitle_release)
+        if plan is not None and plan.status == 'release-screening-handoff':
+            payload['device_reservations'] = self.store.reserve_devices(
+                plan.details['screening_id'] or f'actor:{actor.key}', actor.key, plan,
+                frame.data.get('licenses', {}), self.clock(), request_id)
         receipt = dispatch.seal_receipt(payload,request_id)
         next_turn = (query.session,query.turn,visibility,next_anchor) if query.session else None
         return self.store.record(actor.key,request_id,entry.subtitle_release,receipt,next_turn)
